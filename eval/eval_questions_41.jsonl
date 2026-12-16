@@ -1,0 +1,41 @@
+{"id": "req-01", "repo_url": "https://github.com/psf/requests", "question": "Where are HTTP redirects handled?", "expected_files": ["src/requests/sessions.py"], "split": "dev"}
+{"id": "req-02", "repo_url": "https://github.com/psf/requests", "question": "Where is the Response class defined?", "expected_files": ["src/requests/models.py"], "split": "dev"}
+{"id": "req-03", "repo_url": "https://github.com/psf/requests", "question": "Where is HTTP Basic authentication implemented?", "expected_files": ["src/requests/auth.py"], "split": "dev"}
+{"id": "req-04", "repo_url": "https://github.com/psf/requests", "question": "Where are the custom exceptions defined?", "expected_files": ["src/requests/exceptions.py"], "split": "dev"}
+{"id": "req-05", "repo_url": "https://github.com/psf/requests", "question": "Where are cookies managed?", "expected_files": ["src/requests/cookies.py"], "split": "dev"}
+{"id": "req-06", "repo_url": "https://github.com/psf/requests", "question": "Where is the Session class defined?", "expected_files": ["src/requests/sessions.py"], "split": "heldout"}
+{"id": "req-07", "repo_url": "https://github.com/psf/requests", "question": "Where is the HTTPAdapter class defined?", "expected_files": ["src/requests/adapters.py"], "split": "heldout"}
+{"id": "req-08", "repo_url": "https://github.com/psf/requests", "question": "Where is the PreparedRequest class defined?", "expected_files": ["src/requests/models.py"], "split": "heldout"}
+{"id": "req-09", "repo_url": "https://github.com/psf/requests", "question": "Where is HTTP Digest authentication implemented?", "expected_files": ["src/requests/auth.py"], "split": "heldout"}
+{"id": "req-10", "repo_url": "https://github.com/psf/requests", "question": "Where is the case-insensitive dictionary implemented?", "expected_files": ["src/requests/structures.py"], "split": "heldout"}
+{"id": "req-11", "repo_url": "https://github.com/psf/requests", "question": "Where are event hooks dispatched?", "expected_files": ["src/requests/hooks.py"], "split": "heldout"}
+{"id": "req-12", "repo_url": "https://github.com/psf/requests", "question": "Where is the default User-Agent string built?", "expected_files": ["src/requests/utils.py"], "split": "heldout"}
+{"id": "req-13", "repo_url": "https://github.com/psf/requests", "question": "Where is the netrc file parsed for credentials?", "expected_files": ["src/requests/utils.py"], "split": "heldout"}
+{"id": "req-14", "repo_url": "https://github.com/psf/requests", "question": "Where is the function that decides whether to bypass proxies?", "expected_files": ["src/requests/utils.py"], "split": "heldout"}
+{"id": "req-15", "repo_url": "https://github.com/psf/requests", "question": "Where are the top-level get and post helper functions defined?", "expected_files": ["src/requests/api.py"], "split": "heldout"}
+{"id": "clk-01", "repo_url": "https://github.com/pallets/click", "question": "Where is the Command class defined?", "expected_files": ["src/click/core.py"], "split": "heldout"}
+{"id": "clk-02", "repo_url": "https://github.com/pallets/click", "question": "Where is the Group class defined?", "expected_files": ["src/click/core.py"], "split": "heldout"}
+{"id": "clk-03", "repo_url": "https://github.com/pallets/click", "question": "Where is the Context class defined?", "expected_files": ["src/click/core.py"], "split": "heldout"}
+{"id": "clk-04", "repo_url": "https://github.com/pallets/click", "question": "Where is the option decorator defined?", "expected_files": ["src/click/decorators.py"], "split": "heldout"}
+{"id": "clk-05", "repo_url": "https://github.com/pallets/click", "question": "Where is the pass_context decorator defined?", "expected_files": ["src/click/decorators.py"], "split": "heldout"}
+{"id": "clk-06", "repo_url": "https://github.com/pallets/click", "question": "Where is the prompt function defined?", "expected_files": ["src/click/termui.py"], "split": "heldout"}
+{"id": "clk-07", "repo_url": "https://github.com/pallets/click", "question": "Where is the confirm function defined?", "expected_files": ["src/click/termui.py"], "split": "heldout"}
+{"id": "clk-08", "repo_url": "https://github.com/pallets/click", "question": "Where is the progress bar implemented?", "expected_files": ["src/click/_termui_impl.py", "src/click/termui.py"], "split": "heldout"}
+{"id": "clk-09", "repo_url": "https://github.com/pallets/click", "question": "Where are the Choice and IntRange parameter types defined?", "expected_files": ["src/click/types.py"], "split": "heldout"}
+{"id": "clk-10", "repo_url": "https://github.com/pallets/click", "question": "Where is the File parameter type defined?", "expected_files": ["src/click/types.py"], "split": "heldout"}
+{"id": "clk-11", "repo_url": "https://github.com/pallets/click", "question": "Where is help text formatted?", "expected_files": ["src/click/formatting.py"], "split": "heldout"}
+{"id": "clk-12", "repo_url": "https://github.com/pallets/click", "question": "Where are UsageError and BadParameter defined?", "expected_files": ["src/click/exceptions.py"], "split": "heldout"}
+{"id": "clk-13", "repo_url": "https://github.com/pallets/click", "question": "Where is shell completion implemented?", "expected_files": ["src/click/shell_completion.py"], "split": "heldout"}
+{"id": "clk-14", "repo_url": "https://github.com/pallets/click", "question": "Where is the CliRunner for testing defined?", "expected_files": ["src/click/testing.py"], "split": "heldout"}
+{"id": "clk-15", "repo_url": "https://github.com/pallets/click", "question": "Where is the echo function defined?", "expected_files": ["src/click/utils.py"], "split": "heldout"}
+{"id": "how-01", "repo_url": "https://github.com/psf/requests", "question": "How does requests detect too many redirects in a redirect chain?", "expected_files": ["src/requests/sessions.py"], "split": "rephrased"}
+{"id": "how-02", "repo_url": "https://github.com/psf/requests", "question": "What happens when a connection to the server times out?", "expected_files": ["src/requests/exceptions.py", "src/requests/adapters.py"], "split": "rephrased"}
+{"id": "how-03", "repo_url": "https://github.com/psf/requests", "question": "How is the multipart body built when uploading files?", "expected_files": ["src/requests/models.py"], "split": "rephrased"}
+{"id": "how-04", "repo_url": "https://github.com/psf/requests", "question": "How is the Content-Length header decided for a request body?", "expected_files": ["src/requests/models.py"], "split": "rephrased"}
+{"id": "how-05", "repo_url": "https://github.com/psf/requests", "question": "How are cookies from a Set-Cookie response header stored in the cookie jar?", "expected_files": ["src/requests/cookies.py"], "split": "rephrased"}
+{"id": "how-06", "repo_url": "https://github.com/psf/requests", "question": "How does requests read proxy settings from environment variables?", "expected_files": ["src/requests/utils.py", "src/requests/sessions.py"], "split": "rephrased"}
+{"id": "how-07", "repo_url": "https://github.com/pallets/click", "question": "How does click turn a plain Python function into a command?", "expected_files": ["src/click/decorators.py", "src/click/core.py"], "split": "rephrased"}
+{"id": "how-08", "repo_url": "https://github.com/pallets/click", "question": "What shows an error message and exits when the user passes a wrong option?", "expected_files": ["src/click/exceptions.py"], "split": "rephrased"}
+{"id": "how-09", "repo_url": "https://github.com/pallets/click", "question": "How does click check that a number falls within a range?", "expected_files": ["src/click/types.py"], "split": "rephrased"}
+{"id": "how-10", "repo_url": "https://github.com/pallets/click", "question": "How is help text wrapped to the terminal width?", "expected_files": ["src/click/formatting.py", "src/click/_textwrap.py"], "split": "rephrased"}
+{"id": "how-11", "repo_url": "https://github.com/pallets/click", "question": "How are environment variables used to supply option values?", "expected_files": ["src/click/core.py"], "split": "rephrased"}

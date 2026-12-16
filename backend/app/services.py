@@ -1,3 +1,4 @@
+import re
 import ast
 import difflib
 import json
@@ -22,10 +23,6 @@ logger = logging.getLogger(
     "ai-codebase-engineer.services"
 )
 
-
-# ============================================================
-# PATHS / CONFIG
-# ============================================================
 
 BACKEND_DIR = (
     Path(__file__)
@@ -247,7 +244,19 @@ def score_chunks(
     if not query:
         return []
 
-    query_words = query.split()
+    stopwords = {
+        "where", "what", "which", "how", "is", "are", "the", "a", "an", "of",
+        "to", "in", "on", "for", "and", "or", "does", "do", "that", "this",
+        "it", "be", "by", "with", "from", "as", "at",
+    }
+    query_words = [
+        word
+        for word in re.findall(r"[a-z0-9_]+", query)
+        if word not in stopwords
+    ]
+
+    if not query_words:
+        return []
 
     results = []
 
@@ -371,6 +380,9 @@ def score_chunks(
 
         elif line_count > 250:
             score -= 3
+        path_parts = file_path.replace("\\", "/").split("/")
+        if "tests" in path_parts or "test" in path_parts:
+            score -= 20
 
         results.append({
             "score": score,
