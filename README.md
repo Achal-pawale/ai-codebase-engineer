@@ -7,8 +7,6 @@ propose a diff, and run the repo's own tests.
 
 **Stack:** FastAPI · Python (`ast`) · Gemini · React + TypeScript + Vite + Tailwind · Docker · GitHub Actions
 
-> Demo video: _add link_  |  Live app: _add link_
-
 ---
 
 ## What it does
