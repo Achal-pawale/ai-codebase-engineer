@@ -119,8 +119,7 @@ Use *Disconnect repository* in the top bar, then connect another one.
 | Variable | Purpose |
 |---|---|
 | `GEMINI_API_KEY` | Gemini credential. Stays on the backend, never in frontend code |
-| `GEMINI_MODEL` | Model used for answers (default `gemini-3.5-flash-lite`) |
-| `ALLOW_TEST_EXECUTION` | `false` blocks `/validate`, which runs a cloned repo's own tests. Set it on any public deployment (default `true` for local use) |
+| `GEMINI_MODEL` | Model name used for answers |
 | `CORS_ORIGINS` | Comma-separated allowed origins (default: localhost 3000 and 5173) |
 | `LOG_LEVEL` | Logging level |
 
@@ -160,7 +159,7 @@ stopword and punctuation removal from the query. Both are covered by regression 
 
 ```bash
 cd backend
-python -m pytest tests --cov=app     # 108 tests
+python -m pytest tests --cov=app     # 86 tests, 53% coverage
 ```
 Always pass `tests`: `backend/workspace/` holds cloned repos whose own tests would break collection.
 Gemini is mocked, so the suite runs offline. GitHub Actions (`.github/workflows/ci.yml`) runs the suite
@@ -172,10 +171,10 @@ with coverage on every push and pull request.
 backend/
   app/main.py            routes, request models, rate limiting, metrics middleware
   app/services.py        ingest, AST chunking, retrieval scoring, Gemini calls, test detection
-  tests/                 pytest suite (108 tests)
+  tests/                 pytest suite (86 tests)
   Dockerfile
 frontend/
-  src/pages/             Connect, Overview, Ask, Investigate, Plan, Changes, Tests
+  src/pages/             Connect, Overview, Ask, Investigate, Plan, Proposed Changes, Tests
   src/api/               typed client for each backend route
   src/components/        layout, code viewer, diff viewer, evidence panel
 eval/
@@ -191,16 +190,10 @@ LEARNINGS.md
 - **Retrieval is keyword scoring, not embeddings.** Questions that share words with several files equally
   can still rank the wrong file first.
 - **AST chunking supports Python only.** Other languages are listed in the analysis but not chunked.
-- **`/validate` executes the cloned repository's own test command.** It is blocked when
-  `ALLOW_TEST_EXECUTION=false`; use that on any public deployment, and otherwise run it only in a sandbox.
-- Repository URLs must be `https://github.com/<owner>/<repo>`, and `repo_path` values must sit inside the
-  `backend/workspace/` folder.
+- **`/validate` executes the cloned repository's own test command.** Run it only in a sandbox, and do not
+  expose it on a public deployment.
 - Evaluation covers two repositories and uses hand-chosen expected files.
-- AI answers can still exceed the frontend's 3 minute wait when Gemini is badly overloaded.
-- The evaluation checks that the right *file* ranks well, not the exact chunk: for "where is class X defined?" the
-  right file can rank first while the class itself is not among the retrieved chunks.
-- `/propose-change` asks the model for the whole updated file and diffs it, so a proposal can touch unrelated lines.
-  Always review the diff.
+- AI answers can take longer than the frontend's 60 second wait when Gemini is overloaded.
 
 ## Roadmap
 
