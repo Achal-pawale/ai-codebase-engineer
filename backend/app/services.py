@@ -41,7 +41,7 @@ GEMINI_API_KEY = os.getenv(
 
 GEMINI_MODEL = os.getenv(
     "GEMINI_MODEL",
-    "gemini-3.6-flash",
+    "gemini-3.6-flash-lite",
 )
 
 if not GEMINI_API_KEY:
@@ -1153,11 +1153,48 @@ def get_relationships(
 # INVESTIGATE
 # ============================================================
 
+GENERIC_BUG_WORDS = {
+    "something", "anything", "everything", "thing", "things", "stuff",
+    "broken", "bug", "bugs", "issue", "issues", "problem", "problems",
+    "error", "errors", "wrong", "fails", "failing", "failed", "fail",
+    "not", "working", "work", "works", "doesnt", "doesn", "isnt", "does",
+    "is", "are", "was", "it", "this", "that", "the", "a", "an", "my",
+    "code", "app", "please", "help", "fix", "when", "with", "and", "or",
+}
+
+
+def is_vague_bug_description(text: str) -> bool:
+    """True when the description has fewer than two specific words (names, symptoms, files)."""
+    words = re.findall(r"[a-z0-9_]+", (text or "").lower())
+    specific = [word for word in words if word not in GENERIC_BUG_WORDS]
+    return len(specific) < 2
+
+
 def investigate_bug(
     repo_path: Path,
     bug_description: str,
     top_k: int = 5,
 ):
+    if is_vague_bug_description(bug_description):
+        return {
+            "success": True,
+            "bug_description": bug_description,
+            "investigation": (
+                "SUSPECTED CAUSE:\n"
+                "Not enough detail to investigate. Describe what happens, "
+                "what you expected, and the function, file or message involved.\n\n"
+                "EVIDENCE:\n"
+                "None\n\n"
+                "FILES TO CHECK NEXT:\n"
+                "None\n\n"
+                "CONFIDENCE:\n"
+                "Low"
+            ),
+            "retrieved_chunks": 0,
+            "related_symbols": [],
+            "sources": [],
+        }
+
     chunks = load_chunks(
         repo_path
     )
@@ -1234,6 +1271,8 @@ def investigate_bug(
 Use ONLY the code shown below.
 
 Do not invent files, functions, or behavior.
+
+If the bug description is too vague to point at specific code, say more detail is needed, set CONFIDENCE to Low, and do not guess a cause.
 
 Respond in exactly this structure:
 
@@ -1370,6 +1409,8 @@ def plan_feature(
 Use ONLY the code shown below.
 
 Do not invent files, functions, or behavior.
+
+Write the final plan only. Do not include self-corrections, thinking aloud, or phrases like "Wait".
 
 Respond in exactly this structure:
 

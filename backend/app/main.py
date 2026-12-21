@@ -1,18 +1,20 @@
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from .services import (
+    WORKSPACE_DIR,
     ingest_repo,
     analyze_repo,
     chunk_repo,
@@ -168,8 +170,41 @@ def metrics():
 # REQUEST MODELS
 # ============================================================
 
+GITHUB_URL_RE = re.compile(
+    r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?(?:\.git)?/?$"
+)
+
+
+def check_github_url(value: str) -> str:
+    value = value.strip()
+    if not GITHUB_URL_RE.match(value):
+        raise ValueError("repo_url must look like https://github.com/<owner>/<repo>")
+    return value
+
+
+def safe_repo_path(value: str) -> Path:
+    """Only allow paths inside the workspace folder where repositories are cloned."""
+    resolved = Path(value).resolve()
+    workspace = WORKSPACE_DIR.resolve()
+    if resolved != workspace and workspace not in resolved.parents:
+        raise HTTPException(
+            status_code=400,
+            detail="repo_path must be inside the workspace folder",
+        )
+    return resolved
+
+
+def test_execution_allowed() -> bool:
+    return os.getenv("ALLOW_TEST_EXECUTION", "true").strip().lower() != "false"
+
+
 class IngestRequest(BaseModel):
     repo_url: str = Field(min_length=1)
+
+    @field_validator("repo_url")
+    @classmethod
+    def repo_url_must_be_github(cls, value: str) -> str:
+        return check_github_url(value)
 
 
 class AnalyzeRequest(BaseModel):
@@ -229,6 +264,11 @@ class ProposeChangeRequest(BaseModel):
 
 class EngineerRequest(BaseModel):
     repo_url: str = Field(min_length=1)
+
+    @field_validator("repo_url")
+    @classmethod
+    def repo_url_must_be_github(cls, value: str) -> str:
+        return check_github_url(value)
 
     task_type: Literal[
         "ask",
@@ -305,7 +345,7 @@ def analyze(
     body: AnalyzeRequest,
 ):
     return analyze_repo(
-        Path(body.cloned_to)
+        safe_repo_path(body.cloned_to)
     )
 
 
@@ -325,7 +365,7 @@ def chunk(
     )
 
     return chunk_repo(
-        Path(body.repo_path)
+        safe_repo_path(body.repo_path)
     )
 
 
@@ -340,7 +380,7 @@ def retrieve(
     body: RetrieveRequest,
 ):
     return retrieve_chunks(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.query,
         body.top_k,
     )
@@ -357,7 +397,7 @@ def context(
     body: ContextRequest,
 ):
     return build_context(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.query,
         body.top_k,
     )
@@ -374,7 +414,7 @@ def prompt(
     body: PromptRequest,
 ):
     chunks = retrieve_chunks(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.question,
         body.top_k,
     )
@@ -438,7 +478,7 @@ def ask(
     )
 
     return ask_codebase(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.question,
         body.top_k,
     )
@@ -455,7 +495,7 @@ def relationships(
     body: RelationshipsRequest,
 ):
     return get_relationships(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.name,
     )
 
@@ -475,7 +515,7 @@ def investigate(
     )
 
     return investigate_bug(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.bug_description,
         body.top_k,
     )
@@ -496,7 +536,7 @@ def plan(
     )
 
     return plan_feature(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.feature_request,
         body.top_k,
     )
@@ -518,7 +558,7 @@ def propose_change_route(
     )
 
     return propose_change(
-        Path(body.repo_path),
+        safe_repo_path(body.repo_path),
         body.file_path,
         body.instruction,
     )
@@ -540,7 +580,7 @@ def detect_tests_route(
     )
 
     return detect_tests(
-        Path(body.repo_path)
+        safe_repo_path(body.repo_path)
     )
 
 
@@ -554,13 +594,19 @@ def validate_repository_route(
     request: Request,
     body: ValidateRequest,
 ):
+    if not test_execution_allowed():
+        raise HTTPException(
+            status_code=403,
+            detail="Test execution is disabled on this deployment.",
+        )
+
     logger.info(
         "Repository validation requested: %s",
         body.repo_path,
     )
 
     return validate_repository(
-        Path(body.repo_path)
+        safe_repo_path(body.repo_path)
     )
 
 

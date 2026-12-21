@@ -1,854 +1,208 @@
 # AI Codebase Engineer
 
-AI Codebase Engineer is an AI-powered software repository analysis and engineering assistant built with **FastAPI, Python, Git, AST-based code analysis, retrieval, and Google Gemini**.
+Point it at a GitHub repository and ask questions in plain English. It clones the repo, splits the
+Python code into functions and classes, retrieves the relevant ones, and has Gemini answer **using only
+that code, with the source files shown as evidence**. It can also investigate bugs, plan features,
+propose a diff, and run the repo's own tests.
 
-The project is designed to help developers understand unfamiliar repositories, retrieve relevant source code, ask questions about a codebase, investigate bugs, plan changes, propose code modifications, and validate repositories through their existing test frameworks.
+**Stack:** FastAPI · Python (`ast`) · Gemini · React + TypeScript + Vite + Tailwind · Docker · GitHub Actions
 
 ---
 
-## Overview
+## What it does
 
-Working with an unfamiliar codebase often requires manually navigating files, understanding functions and classes, tracing references, and identifying where changes should be made.
+| Page in the UI | What happens behind it |
+|---|---|
+| Connect Repository | `POST /ingest` shallow-clones a GitHub URL, `POST /chunk` parses Python files into chunks |
+| Overview | `POST /analyze` summarizes files, languages, directories and key project files |
+| Ask Codebase | `POST /retrieve` finds relevant chunks, `POST /ask` answers from them with cited sources |
+| Investigate | `POST /investigate` takes a bug description and returns a grounded analysis |
+| Plan Changes | `POST /plan` turns a feature request into an implementation plan |
+| Changes | `POST /propose-change` returns a unified diff for one file |
+| Tests | `POST /detect-tests` and `POST /validate` find and run pytest, npm, Maven or Gradle tests |
 
-AI Codebase Engineer provides an automated workflow:
+Also: `POST /relationships` (what a symbol depends on and what uses it), `POST /engineer` (ingest, chunk and
+ask/investigate/plan in one call), `GET /metrics` (request counts, latency, errors).
 
 ```text
-GitHub Repository
-       ↓
-Repository Ingestion
-       ↓
-Code Analysis
-       ↓
-Python AST Chunking
-       ↓
-Code Retrieval
-       ↓
-AI Codebase Engineer
-       ↓
-Ask / Investigate / Plan
-       ↓
-Proposed Code Change
-       ↓
-Test Detection
-       ↓
-Validation
+GitHub URL -> clone -> analyze -> AST chunks -> retrieve (top-k) -> Gemini prompt -> answer + evidence
+                                                                        |-> plan / diff -> detect tests -> validate
 ```
 
-The backend performs the repository processing and AI operations, while the current frontend provides a minimal browser interface for checking backend connectivity.
+The model is told not to invent files, functions or behavior. Answers return the retrieved chunks
+so you can check them.
 
----
+## Quick start
 
-## Features
-
-### Repository Ingestion
-
-Repositories can be cloned directly from GitHub using Git.
-
-The backend:
-
-* Accepts a GitHub repository URL
-* Performs a shallow clone using `git clone --depth 1`
-* Stores repositories inside the backend workspace
-* Counts repository files
-* Identifies top-level repository items
-* Handles failed Git clone operations
-
----
-
-### Repository Analysis
-
-The analyzer walks through the cloned repository and extracts:
-
-* Code files
-* File extensions
-* File sizes
-* Language/file-extension counts
-* Directory structure
-* Important project files
-
-Important files include files such as:
-
-```text
-README.md
-requirements.txt
-package.json
-pyproject.toml
-setup.py
-Dockerfile
-docker-compose.yml
-.env.example
-Makefile
-```
-
----
-
-### Python AST Code Chunking
-
-Python source files are parsed using Python's built-in `ast` module.
-
-The chunking system identifies:
-
-* Functions
-* Async functions
-* Classes
-* Function/class names
-* File paths
-* Programming language
-* Imports
-* Referenced symbols
-* Start and end line numbers
-* Source code content
-
-The generated chunks are stored as JSON and are subsequently used by the retrieval and AI workflows.
-
----
-
-### Code Retrieval
-
-The system provides repository-aware code retrieval.
-
-Given a query, the retrieval system scores available code chunks based on matching terms and returns the highest-ranked results.
-
-Each result contains information such as:
-
-```text
-score
-matched_words
-chunk
-```
-
-The chunk can contain:
-
-```text
-file
-type
-name
-language
-imports
-references
-start_line
-end_line
-content
-```
-
-The retrieval system also supports a configurable `top_k` value.
-
----
-
-### AI Codebase Questions
-
-The `/ask` endpoint allows developers to ask questions about an indexed repository.
-
-The backend:
-
-1. Retrieves relevant code chunks
-2. Builds code context
-3. Sends the repository context to Google Gemini
-4. Generates a codebase-grounded response
-5. Returns the answer and source information
-
-The system explicitly instructs the AI not to invent files, functions, classes, or behavior.
-
----
-
-### Bug Investigation
-
-The `/investigate` endpoint allows a developer to describe a problem in the repository.
-
-The investigation workflow uses repository retrieval and Gemini to analyze the issue and return:
-
-* Investigation
-* Retrieved chunks
-* Related symbols
-* Source files
-* AI model information
-
----
-
-### Change Planning
-
-The `/plan` endpoint accepts a feature request and generates an implementation plan based on the existing repository.
-
-The response includes:
-
-* Generated plan
-* Retrieved repository context
-* Related symbols
-* Source files
-* AI model information
-
----
-
-### Proposed Code Changes
-
-The `/propose-change` endpoint can generate a proposed modification to a specific file.
-
-It accepts:
-
-```text
-repo_path
-file_path
-instruction
-```
-
-The backend reads the target file, sends the requested change together with the existing code to Gemini, and can save the proposed result under the backend's proposed-changes directory.
-
-A unified diff is generated to show the modification.
-
----
-
-### Dependency / Relationship Analysis
-
-The `/relationships` endpoint analyzes relationships between indexed symbols.
-
-The system can identify relationships such as:
-
-```text
-Depends on
-Used by
-```
-
-For example:
-
-```text
-login_user
-    ↓
-validate_user
-
-dashboard
-    ↓
-login_user
-```
-
-This provides a basic way of understanding how functions and symbols are connected within the repository.
-
----
-
-### Test Detection
-
-The backend automatically attempts to detect supported testing setups.
-
-Currently supported detection includes:
-
-* pytest
-* Python test files
-* npm test
-* Maven
-* Gradle
-
-Examples of detected commands include:
-
+**Backend**
 ```bash
-python -m pytest
-npm test
-mvn test
-gradle test
+cd backend
+python -m venv venv
+venv\Scripts\activate            # macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env             # Windows: copy .env.example .env, then add GEMINI_API_KEY
+python -m uvicorn app.main:app   # API on http://localhost:8000, docs at /docs
 ```
+Use `--reload` only while editing code. Ingesting a repo writes thousands of files into `backend/workspace/`,
+which restarts a reloading server mid-request.
 
----
-
-### Repository Validation
-
-The `/validate` endpoint executes the detected test command.
-
-The backend returns:
-
-* Validation status
-* Pass/fail status
-* Test framework
-* Command executed
-* Process return code
-* Standard output
-* Standard error
-
-Test execution has a timeout of **300 seconds**.
-
----
-
-### Complete Engineering Workflow
-
-The `/engineer` endpoint combines multiple operations into a single workflow:
-
-```text
-Repository Ingestion
-        ↓
-Code Chunking
-        ↓
-Ask / Investigate / Plan
-```
-
-Supported task types are:
-
-```text
-ask
-investigate
-plan
-```
-
-The endpoint reports the workflow stage if a failure occurs.
-
----
-
-# Technology Stack
-
-## Backend
-
-* Python
-* FastAPI
-* Pydantic
-* Uvicorn
-* Python AST
-* Git
-* Google Gemini via `google-genai`
-* SlowAPI
-* pytest
-* httpx
-
-## Frontend
-
-The frontend currently included in the project is intentionally minimal:
-
-* HTML
-* CSS
-* Vanilla JavaScript
-* Browser Fetch API
-
-The current frontend provides a backend health-check interface.
-
----
-
-# Project Structure
-
-```text
-ai-codebase-engineer/
-│
-├── backend/
-│   │
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py
-│   │   └── services.py
-│   │
-│   ├── tests/
-│   │   ├── test_engineer.py
-│   │   ├── test_health.py
-│   │   ├── test_relationships.py
-│   │   └── test_retrieval.py
-│   │
-│   ├── proposed_changes/
-│   │   └── backend__app__main.py.proposed
-│   │
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── .dockerignore
-│
-├── frontend/
-│   ├── index.html
-│   ├── script.js
-│   └── styles.css
-│
-├── .env
-├── .gitignore
-├── LEARNINGS.md
-└── README.md
-```
-
----
-
-# Backend API
-
-The FastAPI application exposes the following routes.
-
-## Basic
-
-### `GET /`
-
-Returns basic API information.
-
-### `GET /health`
-
-Returns:
-
-```json
-{
-  "status": "ok"
-}
-```
-
----
-
-## Repository Processing
-
-### `POST /ingest`
-
-Request:
-
-```json
-{
-  "repo_url": "https://github.com/user/repository"
-}
-```
-
-Clones the repository and returns information about the cloned repository.
-
-### `POST /analyze`
-
-Request:
-
-```json
-{
-  "cloned_to": "/path/to/repository"
-}
-```
-
-Analyzes repository files, languages, directories, and important files.
-
-### `POST /chunk`
-
-Request:
-
-```json
-{
-  "repo_path": "/path/to/repository"
-}
-```
-
-Parses Python files and creates structured code chunks.
-
----
-
-## Retrieval and Context
-
-### `POST /retrieve`
-
-Request:
-
-```json
-{
-  "repo_path": "/path/to/repository",
-  "query": "login authentication",
-  "top_k": 5
-}
-```
-
-Returns the most relevant indexed code chunks.
-
-### `POST /context`
-
-Builds repository context from retrieved chunks.
-
-### `POST /prompt`
-
-Builds a repository-grounded AI prompt from retrieved code.
-
----
-
-## AI Operations
-
-### `POST /ask`
-
-Ask a question about the repository.
-
-```json
-{
-  "repo_path": "/path/to/repository",
-  "question": "How does authentication work?",
-  "top_k": 5
-}
-```
-
-### `POST /investigate`
-
-Investigate a repository problem.
-
-```json
-{
-  "repo_path": "/path/to/repository",
-  "bug_description": "Users receive a 500 error during indexing.",
-  "top_k": 5
-}
-```
-
-### `POST /plan`
-
-Generate an implementation plan.
-
-```json
-{
-  "repo_path": "/path/to/repository",
-  "feature_request": "Add logging around repository indexing.",
-  "top_k": 5
-}
-```
-
-### `POST /propose-change`
-
-Generate a proposed modification for a specific file.
-
-```json
-{
-  "repo_path": "/path/to/repository",
-  "file_path": "backend/app/main.py",
-  "instruction": "Add logging to the health endpoint."
-}
-```
-
----
-
-## Relationships
-
-### `POST /relationships`
-
-Request:
-
-```json
-{
-  "repo_path": "/path/to/repository",
-  "name": "login_user"
-}
-```
-
-Returns information about symbol relationships, including dependencies and usages.
-
----
-
-## Testing
-
-### `POST /detect-tests`
-
-Detects a supported test framework.
-
-### `POST /validate`
-
-Runs the detected test framework and returns the execution result.
-
----
-
-## Complete Workflow
-
-### `POST /engineer`
-
-Runs the repository engineering workflow.
-
-Request:
-
-```json
-{
-  "repo_url": "https://github.com/user/repository",
-  "task_type": "ask",
-  "question": "How does authentication work?",
-  "top_k": 5
-}
-```
-
-Supported `task_type` values:
-
-```text
-ask
-investigate
-plan
-```
-
-The workflow is:
-
-```text
-ingest
-  ↓
-chunk
-  ↓
-ask / investigate / plan
-```
-
----
-
-# API Rate Limiting
-
-The backend uses **SlowAPI** for rate limiting.
-
-The application has a default limit of:
-
-```text
-60 requests/minute
-```
-
-Individual routes also define more restrictive limits.
-
-Examples include:
-
-```text
-/ingest       10/minute
-/ask          10/minute
-/investigate  10/minute
-/plan         10/minute
-/retrieve     30/minute
-```
-
----
-
-# CORS
-
-The backend uses FastAPI's `CORSMiddleware`.
-
-By default, the following frontend origins are allowed:
-
-```text
-http://localhost:3000
-http://localhost:5173
-```
-
-Additional origins can be configured using:
-
-```env
-CORS_ORIGINS=http://localhost:3000,http://localhost:5173
-```
-
----
-
-# Environment Variables
-
-The backend uses environment variables for configuration.
-
-The repository contains:
-
-```text
-.env
-backend/.env.example
-```
-
-The Gemini API credential is intended to remain on the backend and should **never be placed in frontend JavaScript or committed to GitHub**.
-
-The `.gitignore` excludes:
-
-```text
-.env
-```
-
----
-
-# Running the Backend
-
-Create and activate a virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-### Linux / macOS
-
-```bash
-source .venv/bin/activate
-```
-
-### Windows
-
-```bash
-.venv\Scripts\activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r backend/requirements.txt
-```
-
-Start FastAPI:
-
-```bash
-uvicorn app.main:app --reload --app-dir backend
-```
-
-The API will be available at:
-
-```text
-http://localhost:8000
-```
-
-Swagger documentation:
-
-```text
-http://localhost:8000/docs
-```
-
----
-
-# Running the Frontend
-
-The frontend currently consists of static files.
-
-From the `frontend` directory, serve the files using a local HTTP server.
-
-For example:
-
+**Frontend**
 ```bash
 cd frontend
-python -m http.server 3000
+npm install
+cp .env.example .env             # points at http://localhost:8000 by default
+npm run dev                      # http://localhost:5173
 ```
 
-Then open:
-
-```text
-http://localhost:3000
+**Docker (backend)**
+```bash
+cd backend
+docker build -t ai-codebase-engineer .
+docker run --env-file .env -p 8000:8000 ai-codebase-engineer
 ```
 
-The current JavaScript frontend communicates with:
+## How to use the app
 
-```text
-http://localhost:8000/health
-```
+Start the backend and the frontend (see Quick start), then open **http://localhost:5173**.
 
-and displays the backend health status.
+**1. Connect a repository**
+1. On the first screen, paste a public GitHub URL, for example `https://github.com/pallets/click`.
+2. Click **Analyze Repository**.
+3. Wait while it runs through *Cloning repository*, *Analyzing codebase*, and *Indexing & mapping relationships*.
+   A small repository usually takes under a minute. When it says *Ready*, the app opens the Overview.
 
----
+Start with a small Python repository. Code is chunked only for Python files.
 
-# Running Tests
+**2. Read the Overview**
+The cards show how many code files, functions, classes, chunks, test files and unique imports were found.
+The quick-action buttons jump to Ask, Investigate and Plan.
 
-The backend contains pytest tests.
+**3. Ask the codebase** (sidebar: *Ask Codebase*)
+1. Type a question such as "Where are HTTP redirects handled?" or pick one of the suggested questions.
+2. Press send. The answer is built only from retrieved code.
+3. Open the evidence panel next to the answer to see the exact files and lines it used. If the evidence does not
+   support the answer, do not trust the answer.
 
-Run:
+**4. Investigate a bug** (sidebar: *Investigate*)
+Describe the problem, for example "Users get a 500 error when the repository is large", then click **Investigate**.
+You get an analysis with the related code and the files involved.
+
+**5. Plan a change** (sidebar: *Plan Changes*)
+Describe a feature, for example "Add rate limiting to the /ask endpoint", then click **Generate Plan**.
+The plan is based on the existing code and lists the files and symbols involved.
+
+**6. Propose a code change** (sidebar: *Changes*)
+1. Enter a file path from the repository, for example `src/click/utils.py`.
+2. Enter an instruction, for example "Add a docstring to the echo function".
+3. Click **Propose Change** and review the diff. Nothing is applied to the cloned repository; the proposed version
+   is kept separately so you can review it.
+
+**7. Run the repository's tests** (sidebar: *Tests*)
+The page detects the test framework (pytest, npm, Maven or Gradle) and shows the command it would run.
+Click **Run Tests** to execute it and read the result. This runs the cloned project's own test command on the
+machine hosting the backend, so use it only on repositories you trust.
+
+**8. Switch repository**
+Use *Disconnect repository* in the top bar, then connect another one.
+
+**If something goes wrong**
+
+| What you see | What to do |
+|---|---|
+| "Request timed out" on an AI page | Gemini may be busy. Wait a minute and try once more; the backend retries on its own |
+| The page cannot reach the backend | Check that the backend is running on port 8000 and that `CORS_ORIGINS` includes the frontend address |
+| No answer or empty evidence | Rephrase using words that appear in the code (function, class or file names) |
+| Repository fails to connect | Use a public GitHub URL and check your internet connection |
+
+## Configuration
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Gemini credential. Stays on the backend, never in frontend code |
+| `GEMINI_MODEL` | Model used for answers (default `gemini-3.5-flash-lite`) |
+| `ALLOW_TEST_EXECUTION` | `false` blocks `/validate`, which runs a cloned repo's own tests. Set it on any public deployment (default `true` for local use) |
+| `CORS_ORIGINS` | Comma-separated allowed origins (default: localhost 3000 and 5173) |
+| `LOG_LEVEL` | Logging level |
+
+Gemini calls retry up to 3 times on temporary 503 errors. Rate limiting uses SlowAPI (60 requests per minute by
+default; `/ingest`, `/ask`, `/investigate` and `/plan` allow 10 per minute, `/retrieve` 30).
+
+## Retrieval evaluation
+
+A fixed set of 41 questions over two open-source repositories (`psf/requests`, `pallets/click`), each with a
+known expected file. Eleven are phrased as "how does...?" so the results are not tuned to one wording.
 
 ```bash
-pytest backend/tests
+# with the backend running:
+python eval/run_eval.py --questions eval/eval_questions_41.jsonl --label run1
 ```
 
-The existing tests cover areas including:
+The script ingests and chunks each repo, calls `/retrieve`, and reports hit@1, recall@5, MRR and latency,
+plus a per-question CSV (see `eval/results/`).
 
-* Root and health endpoints
-* Engineer request validation
-* Invalid engineer task types
-* Repository relationships
-* Retrieval scoring
-* `top_k` retrieval behavior
+| Version (original 30 questions) | hit@1 | recall@5 | MRR |
+|---|---|---|---|
+| Baseline keyword scoring | 0.07 | 0.50 | 0.22 |
+| + test-path penalty | 0.47 | 0.77 | 0.58 |
+| + query normalization | 0.80 | 0.90 | 0.83 |
 
----
+Final version on all 41 questions: hit@1 **0.80**, recall@5 **0.93**, MRR **0.85**
+(rephrased subset: 0.82 / 1.00 / 0.89).
 
-# Docker
+**What the eval found**
+- Chunks from `tests/` outranked the real source files because they are large and mention many words.
+- Filler words ("where", "the", "is") matched almost every chunk and drowned the real signal.
 
-The backend includes a Dockerfile:
+**Fixes** (`backend/app/services.py`, `score_chunks`): a score penalty for files under `tests/`, and
+stopword and punctuation removal from the query. Both are covered by regression tests.
 
-```text
-backend/Dockerfile
+## Tests and CI
+
+```bash
+cd backend
+python -m pytest tests --cov=app     # 108 tests
 ```
+Always pass `tests`: `backend/workspace/` holds cloned repos whose own tests would break collection.
+Gemini is mocked, so the suite runs offline. GitHub Actions (`.github/workflows/ci.yml`) runs the suite
+with coverage on every push and pull request.
 
-The backend is therefore structured to support containerized execution.
-
----
-
-# Security
-
-The project follows a backend-only approach for AI credentials.
-
-Sensitive credentials should remain on the FastAPI server.
-
-Do not place Gemini API credentials inside:
+## Project structure
 
 ```text
+backend/
+  app/main.py            routes, request models, rate limiting, metrics middleware
+  app/services.py        ingest, AST chunking, retrieval scoring, Gemini calls, test detection
+  tests/                 pytest suite (108 tests)
+  Dockerfile
 frontend/
+  src/pages/             Connect, Overview, Ask, Investigate, Plan, Changes, Tests
+  src/api/               typed client for each backend route
+  src/components/        layout, code viewer, diff viewer, evidence panel
+eval/
+  run_eval.py            retrieval evaluation harness
+  eval_questions_41.jsonl
+  results/               per-question CSVs for each experiment
+.github/workflows/ci.yml
+LEARNINGS.md
 ```
 
-Do not commit `.env` files containing secrets.
+## Limitations
 
-The repository's `.gitignore` already excludes:
+- **Retrieval is keyword scoring, not embeddings.** Questions that share words with several files equally
+  can still rank the wrong file first.
+- **AST chunking supports Python only.** Other languages are listed in the analysis but not chunked.
+- **`/validate` executes the cloned repository's own test command.** It is blocked when
+  `ALLOW_TEST_EXECUTION=false`; use that on any public deployment, and otherwise run it only in a sandbox.
+- Repository URLs must be `https://github.com/<owner>/<repo>`, and `repo_path` values must sit inside the
+  `backend/workspace/` folder.
+- Evaluation covers two repositories and uses hand-chosen expected files.
+- AI answers can still exceed the frontend's 3 minute wait when Gemini is badly overloaded.
+- The evaluation checks that the right *file* ranks well, not the exact chunk: for "where is class X defined?" the
+  right file can rank first while the class itself is not among the retrieved chunks.
+- `/propose-change` asks the model for the whole updated file and diffs it, so a proposal can touch unrelated lines.
+  Always review the diff.
 
-```text
-.env
-backend/workspace/
-backend/data/
-backend/proposed_changes/
-```
+## Roadmap
 
----
-
-# Current Frontend Status
-
-The frontend contained in this repository is currently a minimal proof-of-concept interface.
-
-It provides:
-
-```text
-AI Codebase Engineer
-        ↓
-Check backend status
-        ↓
-GET /health
-```
-
-The frontend uses:
-
-```javascript
-fetch("http://localhost:8000/health")
-```
-
-and displays whether the FastAPI backend can be reached.
-
-The backend already contains the substantially larger repository engineering functionality described above.
-
----
-
-# Current Limitations
-
-The current implementation does not provide a complete graphical interface for every backend capability.
-
-In particular, the existing frontend does not yet provide dedicated UI screens for:
-
-* Repository ingestion
-* Repository analysis
-* Code chunk inspection
-* Retrieval results
-* AI questions
-* Bug investigation
-* Change planning
-* Relationship exploration
-* Proposed-change review
-* Test execution visualization
-
-These capabilities are implemented primarily in the FastAPI backend and its service layer.
-
----
-
-# Development Direction
-
-The existing backend provides a foundation for a richer developer interface.
-
-A future frontend can expose the backend workflow as:
-
-```text
-Connect Repository
-        ↓
-Repository Overview
-        ↓
-Ask Codebase
-        ↓
-Investigate
-        ↓
-Plan Changes
-        ↓
-Review Proposed Changes
-        ↓
-Run Tests
-        ↓
-Validation Result
-```
-
-The backend API is already separated into distinct operations, making it possible to build a richer client without changing the core repository-analysis services.
-
----
-
-# Project Goal
-
-The long-term goal of AI Codebase Engineer is to provide an AI-assisted engineering workflow that helps developers move from:
-
-```text
-"I don't understand this repository."
-```
-
-to:
-
-```text
-"I understand the relevant code,
-I know where the problem is,
-I have a grounded implementation plan,
-I can review the proposed change,
-and I can validate the result."
-```
-
-The project focuses on making AI reasoning **codebase-aware and evidence-driven** rather than relying solely on generic AI responses.
+Embedding-based retrieval compared against the current baseline on the same eval, support for more languages,
+and sandboxed test execution.
