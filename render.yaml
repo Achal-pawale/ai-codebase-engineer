@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: ai-codebase-engineer-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: ALLOW_TEST_EXECUTION
+        value: "false"
+      - key: CORS_ORIGINS
+        sync: false
