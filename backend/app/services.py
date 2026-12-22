@@ -990,6 +990,63 @@ def build_context(
 # ASK
 # ============================================================
 
+OVERVIEW_SKIP_DIRS = {
+    ".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build",
+    ".idea", ".vscode", ".pytest_cache", ".mypy_cache",
+}
+
+
+def find_readme(repo_path: Path):
+    for name in ("README.md", "README.rst", "README.txt", "README", "readme.md"):
+        candidate = repo_path / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def build_repo_overview(repo_path: Path, readme_chars: int = 4000, max_entries: int = 70):
+    """README excerpt plus a two-level file tree, for questions about the project as a whole."""
+    parts = []
+    readme_name = None
+
+    readme = find_readme(repo_path)
+    if readme is not None:
+        readme_name = readme.name
+        raw = readme.read_text(encoding="utf-8", errors="ignore")
+        # drop badge and image lines so the excerpt is real text
+        text = "\n".join(
+            line for line in raw.splitlines()
+            if not line.lstrip().startswith(("[![", "!["))
+        ).strip()
+        if text:
+            parts.append(f"README ({readme.name}):\n{text[:readme_chars]}")
+
+    entries = []
+    try:
+        for top in sorted(repo_path.iterdir(), key=lambda p: (p.is_file(), p.name.lower())):
+            if top.name in OVERVIEW_SKIP_DIRS or top.name.startswith("."):
+                continue
+            if top.is_dir():
+                entries.append(f"{top.name}/")
+                children = sorted(
+                    c for c in top.iterdir()
+                    if c.name not in OVERVIEW_SKIP_DIRS and not c.name.startswith(".")
+                )
+                for child in children[:12]:
+                    entries.append(f"  {top.name}/{child.name}" + ("/" if child.is_dir() else ""))
+            else:
+                entries.append(top.name)
+            if len(entries) >= max_entries:
+                break
+    except OSError:
+        pass
+
+    if entries:
+        parts.append("FILE TREE (top two levels):\n" + "\n".join(entries[:max_entries]))
+
+    return "\n\n".join(parts), readme_name
+
+
 def ask_codebase(
     repo_path: Path,
     question: str,
@@ -1011,22 +1068,28 @@ def ask_codebase(
         )
     )
 
+    overview, readme_name = build_repo_overview(repo_path)
+
     prompt = f"""You are an AI Codebase Engineer.
 
 Your job is to answer questions about a software repository.
 
 Rules:
-- Use the provided code context as your primary source.
+- Use the REPOSITORY OVERVIEW for general questions, such as what the project does or how it is organized.
+- Use the CODEBASE CONTEXT for questions about specific code.
 - Do not invent files, functions, classes, or behavior.
-- If context is insufficient, say so.
+- Only say the context is insufficient if neither section answers the question.
 - Mention relevant files.
 - Cite code like (file.py, lines 10-15).
 
 USER QUESTION:
 {question}
 
+REPOSITORY OVERVIEW:
+{overview or "Not available."}
+
 CODEBASE CONTEXT:
-{context}
+{context or "No code chunks matched this question."}
 """
 
     response = call_gemini_with_retry(
@@ -1037,6 +1100,9 @@ CODEBASE CONTEXT:
         result["chunk"]["file"]
         for result in results
     ]
+
+    if readme_name:
+        sources.append(readme_name)
 
     return {
         "success": True,
